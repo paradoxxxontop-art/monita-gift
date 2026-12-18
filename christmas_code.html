@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>christmas.py</title>
+<meta name="claude:search" content="A retro terminal-style Christmas animation. A glowing tree made of green glyph characters grows beside a code editor that types itself, with twinkling lights, ornaments, a golden star and snow, ending in a personal hidden reveal. Looks like a cinematic CRT screen with scanlines.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#071022 0%,#03050c 70%);font-family:ui-monospace,Menlo,Consolas,"SF Mono",monospace;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#g{filter:blur(7px);mix-blend-mode:screen;opacity:.85;pointer-events:none}
+#crt{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.6) 100%);animation:fl 7s infinite}
+@keyframes fl{0%,100%{opacity:1}48%{opacity:.93}50%{opacity:1}52%{opacity:.9}}
+#ed{visibility:hidden;position:fixed;left:50%;bottom:calc(2.5vh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92vw,560px);background:#13151c;border:1px solid #252a36;border-radius:12px;box-shadow:0 12px 50px rgba(0,0,0,.7),0 0 40px rgba(40,90,160,.08);transition:opacity 1.6s,transform 1.6s;opacity:0;overflow:hidden}
+#ed.on{opacity:1}#ed.off{opacity:0;transform:translateX(-50%) translateY(24px)}
+#bar{display:flex;align-items:center;gap:7px;padding:9px 12px;background:#181b24;border-bottom:1px solid #252a36;color:#9aa3b5;font-size:12px}
+#bar i{width:11px;height:11px;border-radius:50%;display:block}
+#bar span{flex:1;text-align:center;margin-right:40px}
+#code{margin:0;padding:10px 12px;font-size:clamp(10.5px,2.9vw,13.5px);line-height:1.55;color:#c9d1e0;white-space:pre;overflow:hidden}
+#code .ln{display:inline-block;width:2.2em;color:#4a5164}
+.k{color:#ff79c6}.f{color:#7aa7ff}.n{color:#ffb86c}.s{color:#7ee787}.c{color:#5c6578}.u{color:#8be9fd}
+.cr{display:inline-block;width:.55em;height:1.1em;background:#c9d1e0;vertical-align:text-bottom;animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+#msg{position:fixed;left:50%;top:45%;transform:translateX(-50%);width:min(88vw,520px);text-align:center;color:#ffe9b0;font-family:Georgia,"Times New Roman",serif;opacity:0;transition:opacity 3s;pointer-events:none}
+#msg.on{opacity:1}
+#msg small{display:block;font:11px ui-monospace,Menlo,monospace;letter-spacing:.35em;text-transform:uppercase;color:#7fa3d6;margin-bottom:1.4em}
+#msg p{margin:0;font-size:clamp(18px,5vw,26px);line-height:1.55;font-style:italic;text-shadow:0 0 18px rgba(255,200,100,.35)}
+#msg em{display:block;margin-top:1.6em;font-size:13px;color:#b99a62;letter-spacing:.1em}
+#rb{position:fixed;left:50%;bottom:calc(4vh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:rgba(10,16,30,.6);color:#ffd98a;border:1px solid #6b5a2e;border-radius:99px;padding:10px 22px;font:13px ui-monospace,Menlo,monospace;letter-spacing:.15em;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 2s,background .3s}
+#rb.on{opacity:1;pointer-events:auto}#rb:hover{background:rgba(60,45,10,.6)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><canvas id="g"></canvas>
+<div id="ed"><div id="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>christmas.py</span></div><pre id="code"></pre></div>
+<div id="msg"><p id="mt"></p><em id="ms"></em></div>
+<button id="rb">&#8635; replay</button>
+<div id="crt"></div>
+<script>
+/* ---------- edit these for the gift ---------- */
+const NAME="Monita";
+const MESSAGE="Some people turn an ordinary night into something magical. You’re one of them. Merry Christmas.";
+const SIGN="— with love, a little glow made just for you";
+/* --------------------------------------------- */
+const $=id=>document.getElementById(id),R=Math.random,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const cv=$('c'),ctx=cv.getContext('2d'),gl=$('g'),gx=gl.getContext('2d'),ed=$('ed'),codeEl=$('code'),msg=$('msg'),rb=$('rb');
+$('mt').textContent=MESSAGE;$('ms').textContent=SIGN;
+const REV=27,G0=2.2,GD=9;
+let W,H,DPR,fs,cw,cx,top0,bodyH,MH,cells,lamps,garl,orns,stars,snow,nameP,bgc,T0=performance.now(),last=0,bursts=[],spark=0;
+const GL="#%@&8*",GREENS=['#0a5a2a','#12893f','#22c25c','#8cffa6'];
+const CODE=`from winter import twinkle, bulbs, shimmer
+from winter import BULB, GLASS, PINE, WHITE
+
+FPS, LENGTH = 60, 20
+tree = build()
+snow = Winter()
+
+def christmas_tree(t):
+    frame = Grid()
+    snow.fill(frame, t)
+    cells, ids = visible(tree, t)
+    born = tree.born[ids]
+    age = t - born
+    kind = tree.kind[ids]
+    leaves = kind == PINE
+    lights = kind == BULB
+    light = sunlight(tree.normal[ids], t)
+    pulse = twinkle(t, born[lights])
+    glyph[lights] = bulbs(pulse)
+    color[glass] += shimmer(light[glass])
+    halo = glow(leaves, kind, pulse)
+    crown(frame, t)
+    return frame
+
+# one last present...
+gift = wrap("for you")
+reveal(gift)`.split('\n');
+const TOK=CODE.map(l=>{const c=Array(l.length).fill('');const m=(re,k)=>{let x;while(x=re.exec(l))for(let i=x.index;i<x.index+x[0].length;i++)c[i]=k};
+m(/\b[A-Z]{3,}\b/g,'u');m(/\b\w+(?=\()/g,'f');m(/\b(from|import|def|return)\b/g,'k');m(/\b\d+\b/g,'n');m(/"[^"]*"/g,'s');m(/#.*$/g,'c');return c});
+const TOTAL=CODE.reduce((a,l)=>a+l.length+1,0),CODE_T0=1.4,CPS=TOTAL/(REV-2.4-CODE_T0);
+let VIS=11,lastN=-1;
+const esc=c=>c=='<'?'&lt;':c=='&'?'&amp;':c;
+function renderCode(n){
+  if(n===lastN)return;lastN=n;let rem=n,li=0;
+  for(;li<CODE.length;li++){const L=CODE[li].length+1;if(rem<L)break;rem-=L}
+  const cur=Math.min(li,CODE.length-1),st=Math.max(0,cur-VIS+1);let h='';
+  for(let i=st;i<=cur;i++){
+    const len=i<li?CODE[i].length:(li>=CODE.length?CODE[i].length:rem);let run='',rc=null;
+    h+='<span class="ln">'+(i+1)+'</span>';
+    for(let k=0;k<len;k++){const c=TOK[i][k];if(c!==rc){if(run)h+=rc?`<span class="${rc}">${run}</span>`:run;run='';rc=c}run+=esc(CODE[i][k])}
+    if(run)h+=rc?`<span class="${rc}">${run}</span>`:run;
+    if(i===cur&&li<CODE.length)h+='<span class="cr"></span>';
+    h+='\n'}
+  codeEl.innerHTML=h}
+function spr(rgb,s=64){const o=document.createElement('canvas');o.width=o.height=s;const g=o.getContext('2d'),r=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  r.addColorStop(0,`rgba(${rgb},1)`);r.addColorStop(.28,`rgba(${rgb},.38)`);r.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=r;g.fillRect(0,0,s,s);return o}
+function ball(col,s=48){const o=document.createElement('canvas');o.width=o.height=s;const g=o.getContext('2d');
+  g.fillStyle=col;g.beginPath();g.arc(s/2,s/2,s*.44,0,7);g.fill();
+  let r=g.createRadialGradient(s*.5,s*.5,s*.15,s*.5,s*.5,s*.46);r.addColorStop(0,'rgba(0,0,0,0)');r.addColorStop(1,'rgba(0,0,0,.55)');g.fillStyle=r;g.fill();
+  r=g.createRadialGradient(s*.36,s*.33,0,s*.36,s*.33,s*.22);r.addColorStop(0,'rgba(255,255,255,.95)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,s,s);return o}
+const SP={w:spr('255,236,180'),g:spr('255,205,80',96),p:spr('255,140,200')};
+const OC=[['#ff3347','255,60,80'],['#58aaff','90,170,255'],['#ffd33a','255,210,60'],['#ff74c6','255,116,198']].map(([c,r])=>({b:ball(c),g:spr(r)}));
+const STAR=["....#....","...###...","...###...","#########",".#######.","..#####..","..#####..",".###.###.",".#.....#."];
+function HW(f){const k=Math.min(3,f*4|0),lf=f*4-k,mx=MH*(.34+.66*k/3),mn=mx*(k?.5:.06);return mn+(mx-mn)*lf}
+function build(){
+  W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);
+  cv.width=W*DPR;cv.height=H*DPR;gl.width=Math.ceil(W/5);gl.height=Math.ceil(H/5);
+  VIS=H<620?8:11;lastN=-1;renderCode(Math.floor(Math.max(0,(performance.now()-T0)/1000-CODE_T0)*CPS));
+  const edTop=ed.getBoundingClientRect().top||H*.6,top=H*.04,th=Math.max(150,edTop-top-H*.025);
+  fs=Math.max(5,th/68);cw=fs*.6;cx=W/2;
+  const Rn=Math.floor(th/fs),trunk=5,starR=7,body=Rn-trunk-starR;
+  MH=Math.min(W*.44,body*fs*.4);top0=top+starR*fs;bodyH=body*fs;
+  cells=[];const tot=bodyH+trunk*fs;
+  for(let r=0;r<body+trunk;r++){
+    const y=top0+r*fs,yn=(y-top0)/tot,tr=r>=body;
+    const n=tr?2:Math.floor(HW(r/body)/cw);
+    for(let j=-n;j<=n;j++){
+      const edge=!tr&&Math.abs(j)>=n-1;if(!tr&&R()>(edge?.72:.97))continue;
+      const q=R(),i=edge?(q<.4?1:q<.8?2:3):(q<.35?0:q<.7?1:q<.93?2:3);
+      cells.push({x:cx+j*cw+(tr?0:(R()-.5)*cw*.3),y,g:tr?(r%2?'=':'#'):GL[Math.min(5,i*1.5+R()*2|0)],col:tr?(r%2?'#8a4520':'#c4672f'):GREENS[i],tr,
+        b:G0+(1-yn)*GD+R()*.6,ph:R()*6.28,nd:R()*1.2})}}
+  lamps=[];garl=[];
+  for(let gi=0;gi<5;gi++){const f0=.12+gi*.18,hw=HW(f0)*.93,by=top0+f0*bodyH,sag=fs*(3.5+gi*.6),N=Math.max(6,Math.floor(hw*2/(cw*.9)));
+    for(let k=0;k<=N;k++){const u=k/N*2-1,x=cx+u*hw,y=by+sag*(1-u*u),b=11.5+gi*.6+(u+1)*.5;garl.push({x,y,b});if(k%4==1)lamps.push({x,y,b,ph:R()*6.28,pk:R()<.15})}}
+  orns=[];let tries=0;
+  while(orns.length<22&&tries++<400){const f=.14+R()*.8,u=(R()*2-1)*.8,x=cx+u*HW(f),y=top0+f*bodyH;
+    if(orns.every(o=>Math.hypot(o.x-x,o.y-y)>fs*4.2))orns.push({x,y,b:13.5+orns.length*.3,c:orns.length%4,ph:R()*6.28})}
+  stars=[];const ns=Math.min(1500,W*H/900|0);for(let i=0;i<ns;i++)stars.push({x:R()*W,y:R()*H,r:R()<.06?2:1,t0:R()*5,sp:1+R()*3,ph:R()*6.28});
+  snow=[];for(let i=0;i<150;i++)snow.push({x:R()*W,y:R()*H,r:.6+R()*1.6,v:12+R()*30,ph:R()*6.28});
+  bgc=document.createElement('canvas');bgc.width=W;bgc.height=H;const b=bgc.getContext('2d');b.font='11px monospace';b.fillStyle='rgba(90,130,200,.1)';
+  for(let y=10;y<H;y+=15)for(let x=0;x<W;x+=8)if(R()<.2)b.fillText('01+:.;'[R()*6|0],x,y);
+  // name points
+  const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d'),fsn=Math.min(W*.27,H*.15),cyN=H*.27;
+  g.font=`italic 700 ${fsn}px Georgia,"Times New Roman",serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(NAME,W/2,cyN);
+  const d=g.getImageData(0,0,W,H).data;nameP=[];const nsz=Math.max(6,fsn/15);
+  for(let y=cyN-fsn;y<cyN+fsn;y+=nsz)for(let x=0;x<W;x+=nsz*.6){const a=d[((y|0)*W+(x|0))*4+3];if(a>110)nameP.push({x,y,g:GL[R()*6|0]})}
+  const ids=cells.map((_,i)=>i).sort(()=>R()-.5);cells.forEach(c=>c.keep=false);
+  nameP.forEach((p,i)=>{if(ids[i]!=null){const c=cells[ids[i]];c.keep=true;c.nx=p.x;c.ny=p.y;c.ng=p.g}});
+  cv.nsz=nsz}
+const eob=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+function draw(t,dt){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation='source-over';
+  const tm=t-REV,fo=1-cl(tm/1.3);
+  ctx.globalAlpha=cl(t/3)*.9;ctx.drawImage(bgc,0,0,W,H);
+  ctx.fillStyle='#cfe3ff';
+  for(const s of stars){const a=cl((t-s.t0)/2.5)*(.35+.65*(.5+.5*Math.sin(t*s.sp+s.ph)));if(a<.02)continue;ctx.globalAlpha=a;ctx.fillRect(s.x,s.y,s.r,s.r);
+    if(s.r>1&&a>.7){ctx.globalAlpha=a*.4;ctx.fillRect(s.x-2,s.y+.5,6,1);ctx.fillRect(s.x+.5,s.y-2,1,6)}}
+  ctx.fillStyle='#fff';const sa=cl((t-7)/4);
+  if(sa>0)for(const s of snow){s.y+=s.v*dt;s.x+=Math.sin(t*.8+s.ph)*10*dt;if(s.y>H){s.y=-4;s.x=R()*W}ctx.globalAlpha=sa*.7;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill()}
+  // tree glyphs
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${fs}px ui-monospace,Menlo,Consolas,monospace`;
+  const B=.5+.5*cl((t-9)/6),late=[];
+  for(const c of cells){const age=t-c.b;if(age<0)continue;
+    let a=Math.min(1,age/.5)*B*(.9+.1*Math.sin(t*2+c.ph)),col=c.col,x=c.x,y=c.y;
+    if(!c.tr){if(age<.9){col='#f2faff';a=Math.min(1,a*1.4)}else if(age<1.6)col='#a9f0b8'}
+    if(tm>0){const mp=cl((tm-c.nd)/2.6),me=mp*mp*(3-2*mp);
+      if(c.keep){x+=(c.nx-x)*me;y+=(c.ny-y)*me;if(mp>.5){late.push([x,y,c.ng,.55+.45*Math.sin(t*3+c.ph)]);continue}a*=1-me*.3;col=me>.1?'#ffe08a':col}
+      else{y-=me*50;a*=1-me}}
+    if(a<.02)continue;ctx.globalAlpha=a;ctx.fillStyle=col;ctx.fillText(c.g,x,y)}
+  if(late.length){ctx.font=`${cv.nsz}px ui-monospace,Menlo,Consolas,monospace`;ctx.fillStyle='#ffe08a';for(const l of late){ctx.globalAlpha=l[3];ctx.fillText(l[2],l[0],l[1])}}
+  // garland, lamps, ornaments, star
+  if(fo>0){
+    ctx.fillStyle='#e8a93a';for(const g of garl){const a=cl((t-g.b)/.4)*fo;if(a<=0)continue;ctx.globalAlpha=a*.9;ctx.fillRect(g.x-fs*.15,g.y-fs*.15,fs*.32,fs*.32)}
+    ctx.globalCompositeOperation='lighter';
+    for(const l of lamps){const a=cl((t-l.b)/.5)*fo;if(a<=0)continue;const p=.55+.45*Math.sin(t*3+l.ph*3),r=fs*(2.2+2.2*p);
+      ctx.globalAlpha=a*(.5+.5*p);ctx.drawImage(l.pk?SP.p:SP.w,l.x-r,l.y-r,r*2,r*2);ctx.globalAlpha=a;ctx.fillStyle='#fffbe8';ctx.fillRect(l.x-fs*.3,l.y-fs*.3,fs*.6,fs*.6)}
+    for(const o of orns){const k=cl((t-o.b)/.7);if(k<=0)continue;const s=fs*2.7*eob(k),bl=.88+.12*Math.sin(t*2.4+o.ph),oc=OC[o.c];
+      ctx.globalAlpha=k*fo*.55*bl;ctx.drawImage(oc.g,o.x-s*1.3,o.y-s*1.3,s*2.6,s*2.6);
+      ctx.globalCompositeOperation='source-over';ctx.globalAlpha=k*fo*bl;ctx.drawImage(oc.b,o.x-s/2,o.y-s/2,s,s);ctx.globalCompositeOperation='lighter'}
+    const sk=cl((t-18)/1.4);
+    if(sk>0){const sx=cx,sy=top0-fs*3.4,ss=fs*.78,pu=.8+.2*Math.sin(t*3),r=fs*14*pu;
+      ctx.globalAlpha=sk*fo*.8;ctx.drawImage(SP.g,sx-r,sy-r,r*2,r*2);
+      ctx.globalCompositeOperation='source-over';ctx.globalAlpha=sk*fo;
+      STAR.forEach((row,j)=>{for(let i=0;i<9;i++)if(row[i]=='#'){ctx.fillStyle=(j>=2&&j<=5&&i>=3&&i<=5)?'#fff3b0':'#ffc93a';ctx.fillRect(sx+(i-4.5)*ss,sy+(j-4.5)*ss,ss+.6,ss+.6)}});
+      ctx.globalCompositeOperation='lighter';ctx.fillStyle='#ffe9a0';ctx.globalAlpha=sk*fo*.5*pu;ctx.fillRect(sx-fs*7*pu,sy-.5,fs*14*pu,1.2);ctx.fillRect(sx-.5,sy-fs*7*pu,1.2,fs*14*pu)}
+    ctx.globalCompositeOperation='source-over'}
+  // sparkles after reveal + taps
+  if(tm>4&&nameP.length){spark+=dt;if(spark>.09){spark=0;const p=nameP[R()*nameP.length|0];burst(p.x,p.y,4,'255,226,140')}}
+  ctx.globalCompositeOperation='lighter';
+  bursts=bursts.filter(b=>b.l>0);for(const b of bursts){b.l-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=40*dt;const r=b.s*Math.min(1,b.l*2);ctx.globalAlpha=Math.min(1,b.l*1.5);ctx.drawImage(b.sp,b.x-r,b.y-r,r*2,r*2)}
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  gx.clearRect(0,0,gl.width,gl.height);gx.drawImage(cv,0,0,cv.width,cv.height,0,0,gl.width,gl.height)}
+const SPR2={};
+function burst(x,y,n,rgb){const sp=SPR2[rgb]||(SPR2[rgb]=spr(rgb,32));for(let i=0;i<n;i++){const a=R()*6.28,v=20+R()*110;bursts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-30,l:.7+R()*.9,s:5+R()*9,sp})}}
+function frame(now){
+  const t=(now-T0)/1000,dt=Math.min(.05,(now-last)/1000||.016);last=now;
+  renderCode(Math.floor(Math.max(0,t-CODE_T0)*CPS));
+  ed.classList.toggle('on',t>.8&&t<REV);ed.classList.toggle('off',t>=REV);
+  if(t>REV+3.5)msg.classList.add('on');if(t>REV+8)rb.classList.add('on');
+  draw(t,dt);requestAnimationFrame(frame)}
+function replay(){T0=performance.now();msg.classList.remove('on');rb.classList.remove('on');bursts=[];lastN=-1}
+rb.onclick=replay;
+addEventListener('pointerdown',e=>{if(e.target===rb)return;const t=(performance.now()-T0)/1000,c=['255,226,140','255,116,198','90,170,255','255,60,80'][R()*4|0];burst(e.clientX,e.clientY,t>REV?26:18,c)});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(build,150)});
+build();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
